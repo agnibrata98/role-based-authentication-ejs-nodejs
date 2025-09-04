@@ -1,0 +1,51 @@
+<%- include('layouts/header') %>
+<div class="dashboard-container">
+    <!-- Sidebar -->
+    <div class="sidebar">
+        <h3>Dashboard</h3>
+        <a href="#">🏠 Home</a>
+        <a href="#">👤 Profile</a>
+        <a href="#">⚙️ Settings</a>
+        <a href="/logout" class="btn btn-danger mt-3 w-100">Logout</a>
+    </div>
+
+    <!-- Main Content -->
+    <div class="main-content">
+        <% if(successMessage && successMessage.length > 0) { %>
+            <div class="alert alert-success" role="alert">
+                <%= successMessage %>
+            </div>
+        <% } %>
+
+        <div class="user-info mb-4">
+            <h2>Welcome, <%= data.name %> 🎉</h2>
+            <p>Your personalized dashboard</p>
+        </div>
+
+        <!-- Example Cards -->
+        <div class="row">
+            <div class="col-md-4 mb-3">
+                <div class="card card-custom p-3">
+                    <h5>📊 Stats</h5>
+                    <p>View your recent activity and statistics.</p>
+                    <a href="#" class="btn btn-primary btn-sm">View More</a>
+                </div>
+            </div>
+            <div class="col-md-4 mb-3">
+                <div class="card card-custom p-3">
+                    <h5>📝 Tasks</h5>
+                    <p>Manage your tasks and to-dos efficiently.</p>
+                    <a href="#" class="btn btn-success btn-sm">Manage</a>
+                </div>
+            </div>
+            <div class="col-md-4 mb-3">
+                <div class="card card-custom p-3">
+                    <h5>📩 Messages</h5>
+                    <p>Check your latest notifications and messages.</p>
+                    <a href="#" class="btn btn-warning btn-sm">Open</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<%- include('layouts/footer') %>
