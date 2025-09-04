@@ -77,6 +77,7 @@ class AuthController {
     try {
       res.render ('login', {
         title: 'Login',
+        data: null,
         errorMessage: req.flash ('error'),
         successMessage: req.flash ('success'),
       });
@@ -85,70 +86,70 @@ class AuthController {
     }
   }
 
+  // USER AND ADMIN LOGIN
   async loginUser (req, res) {
     try {
-      const {email, password, rememberMe} = req.body;
-
-      // Validate input
+      const {email, password} = req.body;
       if (!email || !password) {
-        console.log ('All fields are required');
         req.flash ('error', 'All fields are required.');
         return res.redirect ('/login');
       }
 
+      // Find user by email (can be user or admin)
       const user = await UserModel.findOne ({email});
-      // console.log('user',user);
-      // console.log(req.body);
+      if (!user) {
+        req.flash ('error', 'Invalid credentials.');
+        return res.redirect ('/login');
+      }
 
-      // comparing passwords
-      const isMatchPassword = await bcrypt.compare (password, user.password);
-      if (user && isMatchPassword) {
-        const token = jwt.sign (
-          {
-            id: user._id,
-            name: user.name,
-            email: user.email,
-            phone: user.phone,
-            password: user.password,
-            role: user.role,
-          },
-          process.env.JWT_SECRET,
-          {expiresIn: rememberMe ? '30d' : '1h'}
-        );
-        // console.log(user, "user");
-
-        // Set cookie for remember me
-        // if (rememberMe) {
-        //   res.cookie ('rememberMe', JSON.stringify ({email, password}), {
-        //     httpOnly: false, // must be false so frontend JS can read it
-        //     maxAge: 30 * 24 * 60 * 60 * 1000,
-        //   });
-        // }
-
-        // Setting cookie for authentication
-        if (token) {
-          res.cookie ('userToken', token, {
-            httpOnly: true,
-            secure: false,
-            sameSite: 'Strict', // CSRF protection
-            path: '/', // Set the path for the cookie
-            maxAge: rememberMe ? 30 * 24 * 60 * 60 * 1000 : 3600000, // 30 days if remember me checked, else 1 hour
-          });
-          req.flash ('success', 'Login successful.');
-
-          // Redirect based on user role
-          if (user.role === 'admin') {
-            return res.redirect ('/admin-dashboard');
-          }
-          return res.redirect ('/user-dashboard');
-        }
-      } else {
+      // Verify password
+      const isMatch = await bcrypt.compare (password, user.password);
+      if (!isMatch) {
         req.flash ('error', 'Invalid email or password.');
         return res.redirect ('/login');
       }
+
+      // Create payload
+      const payload = {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role, // role can be "user" or "admin"
+      };
+
+      const token = jwt.sign (payload, process.env.JWT_SECRET, {
+        expiresIn: '1h',
+      });
+
+      // Set different cookies based on role
+      if (user.role === 'admin') {
+        res.clearCookie ('adminToken');
+        res.cookie ('adminToken', token, {
+          httpOnly: true,
+          secure: false,
+          sameSite: 'Strict',
+          path: '/',
+          maxAge: 3600000,
+        });
+
+        req.flash ('success', 'Admin login successful.');
+        return res.redirect ('/admin-dashboard');
+      } else {
+        res.clearCookie ('userToken');
+        res.cookie ('userToken', token, {
+          httpOnly: true,
+          secure: false,
+          sameSite: 'Strict',
+          path: '/',
+          maxAge: 3600000,
+        });
+
+        req.flash ('success', 'User login successful.');
+        return res.redirect ('/user-dashboard');
+      }
     } catch (error) {
-      console.log (error);
-      req.flash ('error', 'An error occurred. Please try again.');
+      console.error (error);
+      req.flash ('error', 'An error occurred during login.');
       return res.redirect ('/login');
     }
   }
@@ -169,18 +170,48 @@ class AuthController {
   async getAdminDashboardPage (req, res) {
     try {
         res.render ('admin-dashboard', {
-        title: 'Admin Dashboard',
-        data: req.user,
-        successMessage: req.flash ('success'),
-      });
+            title: 'Admin Dashboard',
+            data: req.user,
+            successMessage: req.flash ('success'),
+        });
+        // console.log(req.user);
     } catch (error) {
       console.log (error);
+      req.flash ('error', 'An error occurred');
+      res.redirect ('/admin-login');
     }
   }
 
+  // for admin logout
+  async logoutAdmin (req, res) {
+    try {
+      res.clearCookie ('adminToken', {
+        path: '/',
+        sameSite: 'Strict',
+      });
+      req.flash ('success', 'Admin logged out.');
+      return res.redirect ('/login');
+    } catch (e) {
+      console.error ('Admin Logout Error:', e);
+      req.flash ('error', 'Logout failed.');
+      return res.redirect ('/login');
+    }
+  }
+
+  // for user logout
   async logoutUser (req, res) {
-    res.clearCookie ('userToken');
-    res.redirect ('/login');
+    try {
+      res.clearCookie ('userToken', {
+        path: '/',
+        sameSite: 'Strict',
+      });
+      req.flash ('success', 'Logged out successfully.');
+      return res.redirect ('/login');
+    } catch (e) {
+      console.error ('User Logout Error:', e);
+      req.flash ('error', 'Logout failed.');
+      return res.redirect ('/login');
+    }
   }
 }
 
